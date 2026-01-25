@@ -77,6 +77,71 @@ async function getEmbeddings(texts) {
 }
 
 /**
+ * Chunk text into manageable chunks
+ * @param {string} text - Raw text content
+ * @param {Object} metadata - Metadata to attach to each chunk
+ * @param {Number} maxTokens - Target tokens per chunk (approx)
+ * @returns {Array} Array of chunk objects {id, text, metadata}
+ */
+function chunkText(text, metadata = {}, maxTokens = 512) {
+  const chunks = [];
+
+  if (!text || text.trim().length === 0) return chunks;
+
+  // Simple splitting by paragraphs first
+  const paragraphs = text.split(/\n\s*\n/);
+
+  let currentChunk = "";
+
+  for (const paragraph of paragraphs) {
+    // If adding this paragraph exceeds limit, push current chunk
+    if ((currentChunk + paragraph).length > maxTokens * 4) {
+      // approx 4 chars per token
+      if (currentChunk) {
+        chunks.push({
+          id: crypto.randomUUID(),
+          text: currentChunk.trim(),
+          metadata: { ...metadata },
+        });
+        currentChunk = "";
+      }
+
+      // If paragraph itself is too long, split by sentences
+      if (paragraph.length > maxTokens * 4) {
+        const sentences = paragraph.split(/(?<=[.?!])\s+/);
+        for (const sentence of sentences) {
+          if ((currentChunk + sentence).length > maxTokens * 4) {
+            if (currentChunk) {
+              chunks.push({
+                id: crypto.randomUUID(),
+                text: currentChunk.trim(),
+                metadata: { ...metadata },
+              });
+              currentChunk = "";
+            }
+          }
+          currentChunk += sentence + " ";
+        }
+      } else {
+        currentChunk = paragraph + "\n\n";
+      }
+    } else {
+      currentChunk += paragraph + "\n\n";
+    }
+  }
+
+  if (currentChunk.trim()) {
+    chunks.push({
+      id: crypto.randomUUID(),
+      text: currentChunk.trim(),
+      metadata: { ...metadata },
+    });
+  }
+
+  return chunks;
+}
+
+/**
  * Chunk JSON documents into manageable text chunks
  * @param {Array} docs - MongoDB documents
  * @param {Number} maxTokens - Target tokens per chunk
@@ -247,6 +312,7 @@ async function chatWithLLM(fullPrompt) {
 
 module.exports = {
   chunkJson,
+  chunkText,
   calculateTableChecksums,
   pdfToChunks,
   getRelevantTags,

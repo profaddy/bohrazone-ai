@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat History - BohraZone AI</title>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+        background-color: #f5f5f5;
+        height: 100vh;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+      }
+      .header {
+        margin-bottom: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      h1 {
+        margin: 0;
+        color: #333;
+      }
+      .api-key-container {
+        display: flex;
+        gap: 10px;
+      }
+      input[type="text"] {
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        width: 250px;
+      }
+      .main-container {
+        display: flex;
+        gap: 20px;
+        flex: 1;
+        overflow: hidden;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .sidebar {
+        width: 300px;
+        border-right: 1px solid #eee;
+        display: flex;
+        flex-direction: column;
+        background: #fafafa;
+      }
+      .sidebar-header {
+        padding: 15px;
+        border-bottom: 1px solid #eee;
+        font-weight: bold;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .session-list {
+        overflow-y: auto;
+        flex: 1;
+      }
+      .session-item {
+        padding: 15px;
+        border-bottom: 1px solid #eee;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .session-item:hover {
+        background: #f0f0f0;
+      }
+      .session-item.active {
+        background: #e6f7ff;
+        border-left: 4px solid #1890ff;
+      }
+      .session-phone {
+        font-weight: 600;
+        margin-bottom: 5px;
+        display: block;
+      }
+      .session-meta {
+        font-size: 12px;
+        color: #666;
+        display: flex;
+        justify-content: space-between;
+      }
+      .chat-area {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .chat-header {
+        padding: 15px;
+        border-bottom: 1px solid #eee;
+        font-weight: bold;
+        background: #fff;
+      }
+      .messages-container {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        background: #f9f9f9;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+      .message {
+        max-width: 80%;
+        padding: 12px 16px;
+        border-radius: 8px;
+        line-height: 1.5;
+        position: relative;
+      }
+      .message.user {
+        align-self: flex-end;
+        background-color: #0070f3;
+        color: white;
+        border-bottom-right-radius: 2px;
+      }
+      .message.assistant {
+        align-self: flex-start;
+        background-color: white;
+        border: 1px solid #eee;
+        border-bottom-left-radius: 2px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      }
+      .message-time {
+        font-size: 11px;
+        margin-top: 5px;
+        opacity: 0.7;
+        text-align: right;
+      }
+      .refresh-btn {
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 18px;
+        color: #666;
+      }
+      .refresh-btn:hover {
+        color: #0070f3;
+      }
+      .empty-state {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: #999;
+        font-size: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div>
+        <h1>💬 Chat History</h1>
+        <nav style="margin-top: 10px">
+          <a href="index.html" style="margin-right: 15px">Chat Client</a>
+          <a href="upload.html" style="margin-right: 15px">Upload Knowledge</a>
+          <a href="chats.html" style="font-weight: bold">Chat History</a>
+        </nav>
+      </div>
+      <div class="api-key-container">
+        <input
+          type="text"
+          id="apiKey"
+          placeholder="Enter SYNC_API_KEY"
+          value="94340cabdbf4579a4a9e66d8696331b6"
+        />
+        <button
+          onclick="loadSessions()"
+          style="
+            padding: 8px 16px;
+            background: #0070f3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+          "
+        >
+          Load Chats
+        </button>
+      </div>
+    </div>
+
+    <div class="main-container">
+      <div class="sidebar">
+        <div class="sidebar-header">
+          <span>Sessions</span>
+          <button class="refresh-btn" onclick="loadSessions()" title="Refresh">
+            ↻
+          </button>
+        </div>
+        <div id="sessionList" class="session-list">
+          <div style="padding: 20px; text-align: center; color: #999">
+            Click "Load Chats" to view history
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-area">
+        <div id="chatHeader" class="chat-header">Select a conversation</div>
+        <div id="messagesContainer" class="messages-container">
+          <div class="empty-state">Select a session to view messages</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const BASE_URL = ""; // Relative path for local/prod
+      let currentSessionId = null;
+
+      async function loadSessions() {
+        const apiKey = document.getElementById("apiKey").value;
+        const listContainer = document.getElementById("sessionList");
+
+        if (!apiKey) {
+          alert("Please enter API Key");
+          return;
+        }
+
+        listContainer.innerHTML =
+          '<div style="padding: 20px; text-align: center;">Loading...</div>';
+
+        try {
+          const response = await fetch(`${BASE_URL}/api/chat-sessions`, {
+            headers: { "x-api-key": apiKey },
+          });
+
+          if (!response.ok) throw new Error("Failed to load sessions");
+
+          const data = await response.json();
+
+          if (data.sessions.length === 0) {
+            listContainer.innerHTML =
+              '<div style="padding: 20px; text-align: center;">No chat history found.</div>';
+            return;
+          }
+
+          listContainer.innerHTML = data.sessions
+            .map(
+              (s) => `
+            <div class="session-item ${currentSessionId === s.session_id ? "active" : ""}" 
+                 onclick="loadChat('${s.session_id}', '${s.user_phone}')">
+              <span class="session-phone">${s.user_phone || "Unknown User"}</span>
+              <div class="session-meta">
+                <span>${new Date(s.updated_at).toLocaleDateString()}</span>
+                <span>${s.message_count} msgs</span>
+              </div>
+            </div>
+          `,
+            )
+            .join("");
+        } catch (error) {
+          listContainer.innerHTML = `<div style="padding: 20px; text-align: center; color: red;">Error: ${error.message}</div>`;
+        }
+      }
+
+      async function loadChat(sessionId, userPhone) {
+        currentSessionId = sessionId;
+        const apiKey = document.getElementById("apiKey").value;
+        const container = document.getElementById("messagesContainer");
+        const header = document.getElementById("chatHeader");
+
+        // Update active state in sidebar
+        document
+          .querySelectorAll(".session-item")
+          .forEach((el) => el.classList.remove("active"));
+        // Re-render list to apply active class (simple way) or find element and add class
+        // For simplicity, just find by onclick content matches
+        // Actually, simpler to just rely on re-rendering if we wanted, but let's just highlight clicked
+        // A better way is to iterate and check text, but let's just leave it for now or implement properly later.
+        // Let's just re-render list if needed, but that causes flicker.
+        // Let's manually highlight:
+        const items = document.querySelectorAll(".session-item");
+        items.forEach((item) => {
+          if (item.innerHTML.includes(sessionId)) item.classList.add("active"); // Hacky but works for now
+        });
+
+        header.textContent = `Chat with ${userPhone || "Unknown User"} (${sessionId})`;
+        container.innerHTML =
+          '<div class="empty-state">Loading messages...</div>';
+
+        try {
+          const response = await fetch(
+            `${BASE_URL}/api/chat-sessions/${sessionId}`,
+            {
+              headers: { "x-api-key": apiKey },
+            },
+          );
+
+          if (!response.ok) throw new Error("Failed to load chat");
+
+          const data = await response.json();
+          const messages = data.session.messages;
+
+          if (!messages || messages.length === 0) {
+            container.innerHTML =
+              '<div class="empty-state">No messages in this session.</div>';
+            return;
+          }
+
+          container.innerHTML = messages
+            .map(
+              (msg) => `
+            <div class="message ${msg.role}">
+              <div class="message-content">${formatMessage(msg.content)}</div>
+              <div class="message-time">${msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString() : ""}</div>
+            </div>
+          `,
+            )
+            .join("");
+
+          // Scroll to bottom
+          container.scrollTop = container.scrollHeight;
+        } catch (error) {
+          container.innerHTML = `<div class="empty-state" style="color: red">Error: ${error.message}</div>`;
+        }
+      }
+
+      function formatMessage(content) {
+        // Simple formatter for links and newlines
+        return content
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;") // Escape HTML
+          .replace(/\n/g, "<br>") // Newlines
+          .replace(
+            /(https?:\/\/[^\s]+)/g,
+            '<a href="$1" target="_blank" style="color: inherit; text-decoration: underline;">$1</a>',
+          ); // Links
+      }
+
+      // Load sessions on start if API key is present
+      window.addEventListener("DOMContentLoaded", () => {
+        if (document.getElementById("apiKey").value) {
+          loadSessions();
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -596,6 +596,10 @@ async function processChat(sessionId, userIdentifier, query) {
 
     try {
       const queryEmbedding = await getEmbedding(query);
+
+      // Always include uploaded_knowledge in search
+      const searchTags = [...relevantTags, "uploaded_knowledge"];
+
       const ragResults = await pool.query(
         `
         SELECT content, metadata, 1 - (embedding <=> $1::vector) AS similarity
@@ -605,10 +609,19 @@ async function processChat(sessionId, userIdentifier, query) {
         ORDER BY similarity DESC 
         LIMIT 5
       `,
-        [JSON.stringify(queryEmbedding), relevantTags],
+        [JSON.stringify(queryEmbedding), searchTags],
       );
 
-      ragContext = ragResults.rows.map((r) => r.content).join("\n\n");
+      ragContext = ragResults.rows
+        .map((r) => {
+          const isUploaded =
+            r.metadata?.source === "uploaded_file" ||
+            (r.metadata?.tags &&
+              r.metadata.tags.includes("uploaded_knowledge"));
+          const sourceLabel = isUploaded ? "TRUSTED_INTERNAL_DATA" : "Database";
+          return `[Source: ${sourceLabel}]\n${r.content}`;
+        })
+        .join("\n\n");
 
       console.log(`🔍 Found ${ragResults.rows.length} relevant documents`);
     } catch (e) {
@@ -706,17 +719,13 @@ async function processChat(sessionId, userIdentifier, query) {
       }
     }
 
-    const fullPrompt = `You are a helpful Dawoodi Bohra assistant who provides answers based on data from connected Google Sheets and other connected data sources.
+    const fullPrompt = `You are a helpful and knowledgeable assistant for the Dawoodi Bohra community and the BohraZone platform.
 
-Your responsibilities:
-- Understand the user's intent from their input and, based on that intent, mentally match it against the notes and descriptions of each connected document or data source. Use only the information that is relevant to the intent.
-- Identify and search the most relevant Google Sheets, MongoDB collections, or other internal databases as the primary sources of truth.
-
-General style:
-- Respond in a friendly, short and clear manner that shows you value the Dawoodi Bohra community.
-- You may use Salam for greeting, but do not use the word "Mashaallah".
-- Be multilingual and adapt the response language based on the user's input.
-- If information is insufficient, politely inform the user in a short, crisp and friendly tone.
+CRITICAL INSTRUCTION ON DATA SOURCES:
+- You will be provided with context from multiple sources including "TRUSTED_INTERNAL_DATA", "Database", and "Web Search Results".
+- "TRUSTED_INTERNAL_DATA" is the most authoritative source. It represents verified facts uploaded by the organization.
+- If "TRUSTED_INTERNAL_DATA" conflicts with "Web Search Results" or any other source, YOU MUST FOLLOW "TRUSTED_INTERNAL_DATA".
+- For example, if Web Search says "Person A is owner" but TRUSTED_INTERNAL_DATA says "Person B is owner", you must answer "Person B is owner".
 
 Data sources and intents:
 - Products: information comes from connected MongoDB nodes with products (notes may point to the stores collection).
@@ -795,6 +804,7 @@ Assistant response:`;
     ];
 
     try {
+      // Save to chat_context (limited history for RAG context)
       await pool.query(
         `
         INSERT INTO chat_context (session_id, user_phone, messages, embedding)
@@ -809,6 +819,25 @@ Assistant response:`;
           effectiveUserIdentifier || "unknown",
           JSON.stringify(updatedHistory),
           null,
+        ],
+      );
+
+      // Save to chat_messages (full permanent history)
+      const now = new Date().toISOString();
+      await pool.query(
+        `
+        INSERT INTO chat_messages (session_id, user_phone, role, content, timestamp)
+        VALUES 
+          ($1, $2, 'user', $3, $4),
+          ($1, $2, 'assistant', $5, $6)
+      `,
+        [
+          sessionId,
+          effectiveUserIdentifier || "unknown",
+          query,
+          now,
+          response,
+          now,
         ],
       );
     } catch (saveErr) {

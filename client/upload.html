@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Upload Knowledge Base - BohraZone AI</title>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+        max-width: 600px;
+        margin: 40px auto;
+        padding: 20px;
+        background-color: #f5f5f5;
+      }
+      .container {
+        background: white;
+        padding: 30px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      h1 {
+        margin-top: 0;
+        color: #333;
+      }
+      .form-group {
+        margin-bottom: 20px;
+      }
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 500;
+      }
+      input[type="text"],
+      input[type="file"] {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+      button {
+        background-color: #0070f3;
+        color: white;
+        border: none;
+        padding: 12px 20px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+        width: 100%;
+      }
+      button:hover {
+        background-color: #0051a2;
+      }
+      button:disabled {
+        background-color: #ccc;
+      }
+      .file-list {
+        margin-top: 30px;
+        border-top: 1px solid #eee;
+        padding-top: 20px;
+      }
+      .file-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px;
+        background: #fafafa;
+        border: 1px solid #eee;
+        margin-bottom: 10px;
+        border-radius: 4px;
+      }
+      .delete-btn {
+        background-color: #dc3545;
+        color: white;
+        padding: 5px 10px;
+        font-size: 12px;
+        width: auto;
+        margin-left: 10px;
+      }
+      .delete-btn:hover {
+        background-color: #bd2130;
+      }
+      .view-btn {
+        background-color: #28a745;
+        color: white;
+        padding: 5px 10px;
+        font-size: 12px;
+        width: auto;
+        margin-left: 10px;
+      }
+      .view-btn:hover {
+        background-color: #218838;
+      }
+      /* Modal styles */
+      .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        background-color: rgba(0, 0, 0, 0.4);
+      }
+      .modal-content {
+        background-color: #fefefe;
+        margin: 10% auto;
+        padding: 20px;
+        border: 1px solid #888;
+        width: 80%;
+        max-width: 800px;
+        border-radius: 8px;
+        max-height: 70vh;
+        overflow-y: auto;
+      }
+      .close {
+        color: #aaa;
+        float: right;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      .close:hover {
+        color: black;
+      }
+      #fileContentPre {
+        white-space: pre-wrap;
+        background: #f4f4f4;
+        padding: 15px;
+        border-radius: 4px;
+        font-family: monospace;
+        font-size: 14px;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <nav style="margin-bottom: 20px; text-align: center">
+        <a href="index.html" style="margin-right: 15px">Chat Client</a>
+        <a href="upload.html" style="margin-right: 15px; font-weight: bold"
+          >Upload Knowledge</a
+        >
+        <a href="chats.html">Chat History</a>
+      </nav>
+      <h1>📚 Upload Knowledge</h1>
+      <p>
+        Upload PDF, DOCX, or Text files to train the AI. These files will have
+        <strong>highest priority</strong> over web search results.
+      </p>
+      <p
+        style="
+          font-size: 14px;
+          color: #666;
+          background-color: #fff3cd;
+          padding: 10px;
+          border-radius: 4px;
+          border: 1px solid #ffeeba;
+        "
+      >
+        <strong>Note:</strong> Uploading a file with the same name as an
+        existing one will <strong>automatically replace</strong> the old
+        version.
+      </p>
+
+      <div class="form-group">
+        <label for="apiKey">Sync API Key</label>
+        <input
+          type="text"
+          id="apiKey"
+          placeholder="Enter your SYNC_API_KEY"
+          value="94340cabdbf4579a4a9e66d8696331b6"
+        />
+      </div>
+
+      <div
+        style="
+          margin-bottom: 20px;
+          border-bottom: 1px solid #eee;
+          padding-bottom: 10px;
+        "
+      >
+        <button
+          onclick="switchTab('upload')"
+          id="tabUpload"
+          style="width: auto; margin-right: 10px; background: #0070f3"
+        >
+          Upload File
+        </button>
+        <button
+          onclick="switchTab('scrape')"
+          id="tabScrape"
+          style="width: auto; background: #ccc; color: #333"
+        >
+          Scrape Website
+        </button>
+      </div>
+
+      <div id="sectionUpload">
+        <div class="form-group">
+          <label for="fileInput">Select File</label>
+          <input type="file" id="fileInput" accept=".txt,.pdf,.docx,.md" />
+        </div>
+        <button id="uploadBtn" onclick="uploadFile()">Upload File</button>
+      </div>
+
+      <div id="sectionScrape" style="display: none">
+        <div class="form-group">
+          <label for="urlInput">Website URL (Blog/Article)</label>
+          <input
+            type="text"
+            id="urlInput"
+            placeholder="https://example.com/blog-post"
+          />
+        </div>
+        <button id="scrapeBtn" onclick="scrapeUrl()">Scrape & Save</button>
+      </div>
+
+      <div id="status"></div>
+
+      <div class="file-list">
+        <h3>📂 Uploaded Files</h3>
+        <div id="filesContainer">Loading files...</div>
+        <button
+          onclick="loadFiles()"
+          style="margin-top: 10px; background-color: #6c757d"
+        >
+          Refresh List
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="fileModal" class="modal">
+      <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h2 id="modalTitle">File Content</h2>
+        <pre id="fileContentPre">Loading...</pre>
+      </div>
+    </div>
+
+    <script>
+      // Determine API URL (Local or Production)
+      const isLocal =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
+      // If local, we use relative path because server is serving this file on the same port
+      // OR if you are opening file directly (file://), you might need absolute localhost:5000
+      // BUT we are serving it via express static on 3001 (or whatever port), so relative is best.
+      // Actually, in the server code we saw it listens on config.server.port.
+      // The logs said "Server running on port 3001".
+      // So we should just use empty string for relative path if served from same origin.
+
+      const BASE_URL = "";
+
+      function switchTab(tab) {
+        const uploadSection = document.getElementById("sectionUpload");
+        const scrapeSection = document.getElementById("sectionScrape");
+        const uploadTab = document.getElementById("tabUpload");
+        const scrapeTab = document.getElementById("tabScrape");
+
+        if (tab === "upload") {
+          uploadSection.style.display = "block";
+          scrapeSection.style.display = "none";
+          uploadTab.style.background = "#0070f3";
+          uploadTab.style.color = "white";
+          scrapeTab.style.background = "#ccc";
+          scrapeTab.style.color = "#333";
+        } else {
+          uploadSection.style.display = "none";
+          scrapeSection.style.display = "block";
+          scrapeTab.style.background = "#0070f3";
+          scrapeTab.style.color = "white";
+          uploadTab.style.background = "#ccc";
+          uploadTab.style.color = "#333";
+        }
+      }
+
+      async function scrapeUrl() {
+        const urlInput = document.getElementById("urlInput");
+        const apiKey = document.getElementById("apiKey").value;
+        const btn = document.getElementById("scrapeBtn");
+
+        if (!urlInput.value) {
+          showStatus("Please enter a URL.", "error");
+          return;
+        }
+
+        if (!apiKey) {
+          showStatus("Please enter the API Key.", "error");
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Scraping...";
+        showStatus("Scraping website... This may take a few seconds.", "info");
+
+        try {
+          const response = await fetch(`${BASE_URL}/api/scrape-site`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": apiKey,
+            },
+            body: JSON.stringify({ url: urlInput.value }),
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            showStatus(
+              `✅ Success! Scraped "${data.title}" (${data.chunks} chunks).`,
+              "success",
+            );
+            urlInput.value = ""; // Clear input
+            loadFiles(); // Refresh list
+          } else {
+            showStatus(`❌ Error: ${data.error || "Scrape failed"}`, "error");
+          }
+        } catch (error) {
+          showStatus(`❌ Network Error: ${error.message}`, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Scrape & Save";
+        }
+      }
+
+      // Load files on startup
+      window.addEventListener("DOMContentLoaded", loadFiles);
+
+      async function loadFiles() {
+        const apiKey = document.getElementById("apiKey").value;
+        const container = document.getElementById("filesContainer");
+
+        if (!apiKey) {
+          container.innerHTML = "<p>Enter API Key to view files.</p>";
+          return;
+        }
+
+        try {
+          const response = await fetch(`${BASE_URL}/api/knowledge-files`, {
+            headers: { "x-api-key": apiKey },
+          });
+
+          if (!response.ok) throw new Error("Failed to load files");
+
+          const data = await response.json();
+
+          if (data.files.length === 0) {
+            container.innerHTML = "<p>No files uploaded yet.</p>";
+            return;
+          }
+
+          container.innerHTML = data.files
+            .map(
+              (f) => `
+                    <div class="file-item">
+                        <div>
+                            <strong>${f.filename}</strong>
+                            <div style="font-size: 12px; color: #666;">
+                                ${new Date(f.uploaded_at).toLocaleString()} • ${f.chunk_count} chunks
+                            </div>
+                        </div>
+                        <div>
+                            <button class="view-btn" onclick="viewFile('${f.filename}')">View</button>
+                            <button class="delete-btn" onclick="deleteFile('${f.filename}')">Delete</button>
+                        </div>
+                    </div>
+                `,
+            )
+            .join("");
+        } catch (error) {
+          container.innerHTML = `<p style="color: red">Error loading files: ${error.message}</p>`;
+        }
+      }
+
+      async function viewFile(filename) {
+        const apiKey = document.getElementById("apiKey").value;
+        const modal = document.getElementById("fileModal");
+        const modalTitle = document.getElementById("modalTitle");
+        const contentPre = document.getElementById("fileContentPre");
+
+        modal.style.display = "block";
+        modalTitle.textContent = filename;
+        contentPre.textContent = "Loading content...";
+
+        try {
+          const response = await fetch(
+            `${BASE_URL}/api/knowledge-files/${encodeURIComponent(filename)}/content`,
+            {
+              headers: { "x-api-key": apiKey },
+            },
+          );
+
+          const data = await response.json();
+          if (response.ok) {
+            contentPre.textContent = data.content || "No content found.";
+          } else {
+            contentPre.textContent =
+              "Error: " + (data.error || "Failed to load content");
+          }
+        } catch (e) {
+          contentPre.textContent = "Error: " + e.message;
+        }
+      }
+
+      function closeModal() {
+        document.getElementById("fileModal").style.display = "none";
+      }
+
+      // Close modal when clicking outside
+      window.onclick = function (event) {
+        const modal = document.getElementById("fileModal");
+        if (event.target == modal) {
+          modal.style.display = "none";
+        }
+      };
+
+      async function deleteFile(filename) {
+        if (!confirm(`Are you sure you want to delete "${filename}"?`)) return;
+
+        const apiKey = document.getElementById("apiKey").value;
+        try {
+          const response = await fetch(
+            `${BASE_URL}/api/knowledge-files/${encodeURIComponent(filename)}`,
+            {
+              method: "DELETE",
+              headers: { "x-api-key": apiKey },
+            },
+          );
+
+          if (response.ok) {
+            loadFiles(); // Reload list
+          } else {
+            alert("Failed to delete file");
+          }
+        } catch (error) {
+          alert("Error deleting file: " + error.message);
+        }
+      }
+
+      async function uploadFile() {
+        const fileInput = document.getElementById("fileInput");
+        const apiKey = document.getElementById("apiKey").value;
+        const statusDiv = document.getElementById("status");
+        const btn = document.getElementById("uploadBtn");
+
+        if (!fileInput.files[0]) {
+          showStatus("Please select a file first.", "error");
+          return;
+        }
+
+        if (!apiKey) {
+          showStatus("Please enter the API Key.", "error");
+          return;
+        }
+
+        const file = fileInput.files[0];
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const apiUrl = `${BASE_URL}/api/upload-knowledge`;
+
+        btn.disabled = true;
+        btn.textContent = "Uploading & Processing...";
+        showStatus(
+          "Uploading and processing... This may take a few seconds.",
+          "info",
+        );
+
+        try {
+          const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: {
+              "x-api-key": apiKey,
+            },
+            body: formData,
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            showStatus(
+              `✅ Success! Processed ${data.chunks} chunks from "${file.name}".`,
+              "success",
+            );
+            fileInput.value = ""; // Clear input
+            loadFiles(); // Refresh list
+          } else {
+            showStatus(`❌ Error: ${data.error || "Upload failed"}`, "error");
+          }
+        } catch (error) {
+          showStatus(`❌ Network Error: ${error.message}`, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Upload File";
+        }
+      }
+
+      function showStatus(message, type) {
+        const el = document.getElementById("status");
+        el.style.display = "block";
+        el.className = type;
+        el.textContent = message;
+      }
+    </script>
+  </body>
+</html>
