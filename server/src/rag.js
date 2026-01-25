@@ -5,7 +5,18 @@ const path = require("path");
 const config = require("./config");
 const { getRelevantTags, getEmbedding, chatWithLLM } = require("./utils");
 
-const pool = new Pool(config.database.postgres);
+// Create a pool that can handle connection errors (important for serverless)
+const pool = new Pool({
+  ...config.database.postgres,
+  connectionTimeoutMillis: 5000,
+  idleTimeoutMillis: 1000, // Close idle connections quickly in serverless
+  max: 1, // Limit connections per lambda to avoid exhausting Supabase limits
+});
+
+// Handle pool errors gracefully
+pool.on("error", (err, client) => {
+  console.error("Unexpected error on idle client", err);
+});
 
 let mongoClient = null;
 let mongoDb = null;

@@ -37,7 +37,7 @@ module.exports = {
   },
   gemini: {
     apiKey: process.env.GEMINI_API_KEY,
-    model: process.env.GEMINI_MODEL || "gemini-1.5-flash",
+    model: "gemini-2.0-flash-exp", // Updated to a valid model version
     embeddingModel: process.env.GEMINI_EMBEDDING_MODEL || "text-embedding-004",
   },
   whatsapp: {
