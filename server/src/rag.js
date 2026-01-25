@@ -492,14 +492,22 @@ async function processChat(sessionId, userIdentifier, query) {
   try {
     console.log(`📨 Processing message from ${userIdentifier}: ${query}`);
 
-    const contextRes = await pool.query(
-      "SELECT messages, user_phone FROM chat_context WHERE session_id = $1",
-      [sessionId],
-    );
-    const chatHistory = contextRes.rows[0]?.messages || [];
+    let chatHistory = [];
+    let contextRes;
+
+    try {
+      contextRes = await pool.query(
+        "SELECT messages, user_phone FROM chat_context WHERE session_id = $1",
+        [sessionId],
+      );
+      chatHistory = contextRes.rows[0]?.messages || [];
+    } catch (dbErr) {
+      console.error("⚠️ Failed to fetch chat history:", dbErr.message);
+      // Continue with empty history if DB fails
+    }
 
     let effectiveUserIdentifier = userIdentifier;
-    if (!effectiveUserIdentifier && contextRes.rows[0]?.user_phone) {
+    if (!effectiveUserIdentifier && contextRes?.rows[0]?.user_phone) {
       effectiveUserIdentifier = contextRes.rows[0].user_phone;
     }
 
@@ -786,26 +794,27 @@ Assistant response:`;
       },
     ];
 
-    // We can skip storing embedding for every chat message for now to save API calls/latency
-    // Or use the same getEmbedding function if needed
-    // const contextEmbedding = await getEmbedding(query);
-
-    await pool.query(
-      `
-      INSERT INTO chat_context (session_id, user_phone, messages, embedding)
-      VALUES ($1, $2, $3, $4)
-      ON CONFLICT (session_id) DO UPDATE SET 
-        messages = $3,
-        embedding = $4,
-        updated_at = NOW()
-    `,
-      [
-        sessionId,
-        effectiveUserIdentifier || "unknown",
-        JSON.stringify(updatedHistory),
-        null, // or JSON.stringify(contextEmbedding)
-      ],
-    );
+    try {
+      await pool.query(
+        `
+        INSERT INTO chat_context (session_id, user_phone, messages, embedding)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (session_id) DO UPDATE SET 
+          messages = $3,
+          embedding = $4,
+          updated_at = NOW()
+      `,
+        [
+          sessionId,
+          effectiveUserIdentifier || "unknown",
+          JSON.stringify(updatedHistory),
+          null,
+        ],
+      );
+    } catch (saveErr) {
+      console.error("⚠️ Failed to save chat history:", saveErr.message);
+      // Don't crash the request if saving history fails
+    }
 
     return response;
   } catch (error) {

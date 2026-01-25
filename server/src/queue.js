@@ -18,6 +18,25 @@ const updateQueue = new Queue("pgvector updates", config.database.redis, {
  * Can be called by Queue Worker (Redis) or Webhook (Serverless)
  */
 async function processDocumentUpdate(doc, table, operation) {
+  // If deletion, we need to handle it differently because doc might be null or partial
+  if (operation === "delete") {
+    // For delete, we expect doc to contain the _id (passed as docId from webhook)
+    const docId = doc._id || doc;
+    console.log(`[Processor] Processing DELETE for ${table}:`, docId);
+
+    const client = await pool.connect();
+    try {
+      await client.query(
+        "DELETE FROM knowledge_vectors WHERE metadata->'metadata'::jsonb->>'source_id' = $1",
+        [docId.toString()],
+      );
+      console.log(`[Processor] 🗑️ Deleted vectors for ${docId}`);
+    } finally {
+      client.release();
+    }
+    return;
+  }
+
   console.log(`[Processor] Processing ${operation} for ${table}:`, doc._id);
 
   try {

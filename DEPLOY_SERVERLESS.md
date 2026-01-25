@@ -15,7 +15,7 @@ This guide explains how to deploy the **Hybrid BohraZone AI** to Vercel using Mo
       - `POSTGRES_URL`: Your Postgres Connection String.
       - `MONGODB_URL`: Your MongoDB Connection String.
       - `GEMINI_API_KEY`: Google AI Studio Key.
-      - `SYNC_API_KEY`: **Create a random secret string** (e.g., `my-secret-key-123`). You will use this in MongoDB Atlas.
+      - `SYNC_API_KEY`: `94340cabdbf4579a4a9e66d8696331b6` (This has been generated for you).
 
 3.  **Deploy**.
 
@@ -63,10 +63,10 @@ Instead of running a server to watch for changes, we will ask MongoDB to **call 
         // NOTE: context.http.post is the specific Atlas function to make HTTP requests
         try {
           const response = await context.http.post({
-            url: "https://YOUR-VERCEL-APP.vercel.app/api/sync-webhook",
+            url: "https://bohrazone-ai.vercel.app/api/sync-webhook",
             headers: {
               "Content-Type": ["application/json"],
-              "x-api-key": ["YOUR_SYNC_API_KEY"], // Must match the SYNC_API_KEY in Vercel
+              "x-api-key": ["94340cabdbf4579a4a9e66d8696331b6"], // Matches the key above
             },
             body: payload,
             encodeBodyAsJSON: true,

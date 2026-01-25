@@ -263,16 +263,24 @@ app.post("/api/sync-webhook", async (req, res) => {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  const { doc, table, operation } = req.body;
+  const { doc, table, operation, docId } = req.body;
 
-  if (!doc || !table || !operation) {
+  if ((!doc && !docId) || !table || !operation) {
     return res
       .status(400)
-      .json({ error: "Missing required fields: doc, table, operation" });
+      .json({ error: "Missing required fields: doc/docId, table, operation" });
   }
 
   try {
-    await processDocumentUpdate(doc, table, operation);
+    const targetId = docId || (doc ? doc._id : "unknown");
+    console.log(
+      `📥 Webhook: Received ${operation} for ${table} (ID: ${targetId})`,
+    );
+
+    // For delete, pass docId if doc is null
+    const payloadDoc = operation === "delete" ? { _id: docId } : doc;
+
+    await processDocumentUpdate(payloadDoc, table, operation);
     res.json({ success: true, message: `Processed ${operation} for ${table}` });
   } catch (error) {
     console.error("Webhook Error:", error);
