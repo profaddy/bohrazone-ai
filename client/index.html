@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RAG Bot Test Client</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>RAG Bot Test Client</h1>
+        <p>Test your RAG Chatbot directly without WhatsApp</p>
+      </header>
+
+      <div class="chat-container">
+        <div id="chat-messages" class="chat-messages">
+          <div class="message system">
+            <div class="content">
+              Welcome! Ask me anything related to the Dawoodi Bohra community.
+            </div>
+          </div>
+        </div>
+
+        <div class="input-area">
+          <input
+            type="text"
+            id="user-input"
+            placeholder="Type your message here..."
+            autocomplete="off"
+          />
+          <button id="send-btn">Send</button>
+        </div>
+      </div>
+
+      <div class="settings">
+        <label>
+          Session ID:
+          <input type="text" id="session-id" value="test_session_1" />
+        </label>
+        <label>
+          User Phone/ID:
+          <input type="text" id="user-id" value="test_user_1" />
+        </label>
+      </div>
+    </div>
+
+    <script src="app.js?v=3"></script>
+  </body>
+</html>

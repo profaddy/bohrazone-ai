@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "env": {
+    "GEMINI_MODEL": "gemini-1.5-flash",
+    "NODE_ENV": "production"
+  },
+  "builds": [
+    {
+      "src": "server/src/index.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "client/**",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "/server/src/index.js"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/client/$1"
+    }
+  ]
+}
