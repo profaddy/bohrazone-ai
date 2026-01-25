@@ -1,17 +1,34 @@
-const Queue = require("bull");
 const { Pool } = require("pg");
 const config = require("./config");
 const { chunkJson, getEmbeddings } = require("./utils");
 require("dotenv").config();
 
 const pool = new Pool(config.database.postgres);
-const updateQueue = new Queue("pgvector updates", config.database.redis, {
-  defaultJobOptions: {
-    removeOnComplete: 100, // Keep only last 100 completed jobs to save Redis memory
-    removeOnFail: 100, // Keep only last 100 failed jobs
-    attempts: 3, // Retry failed jobs 3 times
-  },
-});
+
+// We only initialize Queue if REDIS_URL is present, otherwise we skip it (Serverless mode)
+let updateQueue = null;
+if (process.env.REDIS_URL) {
+  const Queue = require("bull");
+  updateQueue = new Queue("pgvector updates", config.database.redis, {
+    defaultJobOptions: {
+      removeOnComplete: 100,
+      removeOnFail: 100,
+      attempts: 3,
+    },
+  });
+
+  updateQueue.on("error", (err) => {
+    console.error("[Queue] Error:", err);
+  });
+
+  updateQueue.on("failed", (job, err) => {
+    console.error(`[Queue] Job ${job.id} failed:`, err.message);
+  });
+
+  updateQueue.on("completed", (job) => {
+    console.log(`[Queue] Job ${job.id} completed`);
+  });
+}
 
 /**
  * Core processing logic for updating vector DB
@@ -88,6 +105,13 @@ async function processDocumentUpdate(doc, table, operation) {
  * Start the queue worker to process jobs
  */
 function startWorker() {
+  if (!updateQueue) {
+    console.log(
+      "[Queue] Redis not configured, skipping worker start (Serverless Mode)",
+    );
+    return;
+  }
+
   console.log("[Queue] Starting worker...");
 
   updateQueue.process(async (job) => {
@@ -96,17 +120,6 @@ function startWorker() {
   });
 }
 
-// Error handlers
-updateQueue.on("error", (err) => {
-  console.error("[Queue] Error:", err);
-});
-
-updateQueue.on("failed", (job, err) => {
-  console.error(`[Queue] Job ${job.id} failed:`, err.message);
-});
-
-updateQueue.on("completed", (job) => {
-  console.log(`[Queue] Job ${job.id} completed`);
-});
+// Error handlers moved inside initialization block above
 
 module.exports = { updateQueue, startWorker, processDocumentUpdate };
